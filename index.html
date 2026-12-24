@@ -16,6 +16,7 @@
       </div>
       <div class="side-actions">
         <button id="pickBtn" class="btn">选择目录</button>
+        <button id="uploadBtn" class="btn ghost" title="使用传统文件夹选择（可绕过新版浏览器对 .gemini 等隐藏目录的拦截）">兼容选择</button>
         <button id="reopenBtn" class="btn ghost" hidden>打开上次目录</button>
         <button id="reloadBtn" class="btn ghost" hidden title="重新读取数据库">刷新</button>
       </div>
@@ -33,7 +34,11 @@
       <h1 id="welcomeTitle">Antigravity 会话查看器</h1>
       <p id="welcomeP1">纯本地运行，数据不会离开浏览器。点击下面的按钮，选择 Antigravity / AGY CLI 的数据目录：</p>
       <p id="welcomePath"><code>C:\Users\&lt;你的用户名&gt;\.gemini</code>（选 <code>.gemini</code> 可自动聚合 IDE 与 CLI；也可单选其下的 <code>antigravity</code> 或 <code>antigravity-cli</code>）</p>
-      <button id="pickBtn2" class="btn big">选择目录</button>
+      <div class="welcome-actions">
+        <button id="pickBtn2" class="btn big">选择目录</button>
+        <button id="uploadBtn2" class="btn ghost big">兼容模式选目录</button>
+      </div>
+      <p id="welcomeCompatTip" class="compat-tip">若新版 Chrome / Edge 提示「由于此文件夹包含系统文件，无法将其打开」（浏览器屏蔽用户主目录下 <code>.gemini</code> 等点开头目录），请改用「兼容模式选目录」，或双击运行项目目录中的 <code>start.bat</code>（或 <code>node server.js</code>）自动加载。</p>
       <ul id="welcomeHints" class="hints">
         <li>按工程工作区目录独立归类（不论是 Antigravity IDE 还是 AGY CLI，每个工程独立成一个目录）；点击会话后可查看完整记录及关联子代理。</li>
         <li>点击会话后，按 UUID 读取 <code>conversations/&lt;UUID&gt;.db</code> 中的 <code>steps</code> 表并解码。</li>

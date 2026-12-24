@@ -6,8 +6,17 @@
 
 ## 使用
 
+### 方式一：本地一键启动（推荐，不受新版浏览器目录限制）
+
+Chrome / Edge 159+ 启用了 `FileSystemAccessBlockHomeDotFiles` 安全策略，会拦截 `showDirectoryPicker` 访问用户主目录下以 `.` 开头的目录（如 `C:\Users\<用户名>\.gemini` 及其子目录），并提示「由于此文件夹包含系统文件，无法将其打开」。
+
+1. Windows 直接双击 [start.bat](start.bat)（或终端运行 `node server.js`，也可传入自定义目录如 `node server.js "C:\Users\<用户名>\.gemini\antigravity-cli"`）。
+2. 自动在浏览器打开 `http://127.0.0.1:<端口>/` 并加载本机 `.gemini` 下的 IDE 和 AGY CLI 会话（仅监听本机回环地址，纯只读，数据不离开本机）。
+
+### 方式二：纯前端直接打开 `index.html`
+
 1. 用 Chrome / Edge 直接双击打开 `index.html`（`file://` 即可）。
-2. 点击「选择目录」，选择 `C:\Users\<用户名>\.gemini`（可同时自动加载 IDE 和 AGY CLI 会话；也可单独选择其下的 `antigravity` 或 `antigravity-cli`）。
+2. 点击「选择目录」或「兼容模式选目录」（当浏览器提示「包含系统文件」时，用「兼容模式选目录」可走传统文件夹选择），选择 `C:\Users\<用户名>\.gemini`（可同时自动加载 IDE 和 AGY CLI 会话；也可单独选择其下的 `antigravity` 或 `antigravity-cli`）。
 3. 左侧按工程工作区目录列出会话（不论是 Antigravity 还是 AGY CLI，每个工程独立成一个目录并自动消歧，不再合并到同一个 default 目录）；会话上会标识 `[CLI]` 或 `[IDE]` 来源；点击会话查看完整记录与关联子代理。搜索框旁的「全部折叠 / 全部展开」按钮可一键折叠或展开所有工程。
 
 Chrome / Edge 会记住目录，下次点「打开上次目录」即可；其他浏览器会退回到文件夹上传方式。

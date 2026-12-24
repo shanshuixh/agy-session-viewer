@@ -135,6 +135,11 @@ a { color: var(--accent); }
 .welcome { max-width: 680px; margin: 10vh auto; padding: 0 24px; }
 .welcome h1 { font-size: 26px; }
 .welcome code { background: var(--code-bg); padding: 1px 6px; border-radius: 4px; }
+.welcome-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 12px; }
+.compat-tip {
+  font-size: 13px; color: var(--muted); background: var(--tool);
+  border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-top: 12px;
+}
 .hints { color: var(--muted); margin-top: 28px; padding-left: 18px; }
 .notice { padding: 18px 28px; color: var(--muted); }
 

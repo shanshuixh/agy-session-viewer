@@ -8,6 +8,9 @@
       appTitle: 'Antigravity 会话查看器',
       brand: 'Antigravity 会话',
       chooseDir: '选择目录',
+      compatPick: '兼容选择',
+      compatPickLong: '兼容模式选目录',
+      compatPickTitle: '使用传统文件夹选择（绕过新版浏览器对 .gemini 等隐藏目录的拦截）',
       openLastDir: '打开上次目录',
       reload: '刷新',
       reloadTitle: '重新读取数据库',
@@ -21,6 +24,7 @@
       welcomeTitle: 'Antigravity 会话查看器',
       welcomeP1: '纯本地运行，数据不会离开浏览器。点击下面的按钮，选择 Antigravity / AGY CLI 的数据目录：',
       welcomePathTip: '<code>C:\\Users\\&lt;你的用户名&gt;\\.gemini</code>（选 <code>.gemini</code> 可自动聚合 IDE 与 CLI；也可单选其下的 <code>antigravity</code> 或 <code>antigravity-cli</code>）',
+      welcomeCompatTip: '若新版 Chrome / Edge 提示「由于此文件夹包含系统文件，无法将其打开」（浏览器默认拦截用户主目录下 <code>.gemini</code> 等点开头目录），请点「兼容模式选目录」，或双击运行本工程里的 <code>start.bat</code>（<code>node server.js</code>）自动读取。',
       hint1: '按工程工作区目录独立归类（不论是 Antigravity IDE 还是 AGY CLI，每个工程独立成一个目录）；点击会话后可查看完整记录及关联子代理。',
       hint2: '点击会话后，按 UUID 读取 <code>conversations/&lt;UUID&gt;.db</code> 中的 <code>steps</code> 表并解码。',
       hint3: '会自动合并 <code>.db-wal</code> 中尚未写回的数据；旧版 <code>.pb</code> 文件是加密的，无法读取。',
@@ -102,6 +106,9 @@
       appTitle: 'Antigravity Session Viewer',
       brand: 'Antigravity Sessions',
       chooseDir: 'Choose Folder',
+      compatPick: 'Compat Picker',
+      compatPickLong: 'Compat Folder Picker',
+      compatPickTitle: 'Use classic folder input (works when Chrome/Edge blocks ~/.gemini dot-directories)',
       openLastDir: 'Open Last Folder',
       reload: 'Reload',
       reloadTitle: 'Reload database',
@@ -115,6 +122,7 @@
       welcomeTitle: 'Antigravity Session Viewer',
       welcomeP1: 'Runs entirely locally — your data never leaves the browser. Click below to select the Antigravity / AGY CLI data directory:',
       welcomePathTip: '<code>C:\\Users\\&lt;username&gt;\\.gemini</code> (select <code>.gemini</code> to aggregate IDE &amp; CLI; or select <code>antigravity</code> / <code>antigravity-cli</code> directly)',
+      welcomeCompatTip: 'If Chrome / Edge reports "Can\'t open this folder because it contains system files" (newer Chromium versions block dot-directories like <code>~/.gemini</code> in <code>showDirectoryPicker</code>), use "Compat Folder Picker" or run <code>start.bat</code> (<code>node server.js</code>) to auto-load locally.',
       hint1: 'Cleanly grouped by project workspace directory (for both Antigravity IDE and AGY CLI); click a conversation to view full transcripts and linked subagents.',
       hint2: 'Clicking a conversation decodes the <code>steps</code> table from <code>conversations/&lt;UUID&gt;.db</code>.',
       hint3: 'Automatically merges unflushed WAL data from <code>.db-wal</code>; legacy encrypted <code>.pb</code> files cannot be read.',
@@ -270,6 +278,11 @@
     document.title = t('appTitle');
     $('#brand').textContent = t('brand');
     $('#pickBtn').textContent = t('chooseDir');
+    const uploadBtn = $('#uploadBtn');
+    if (uploadBtn) {
+      uploadBtn.textContent = t('compatPick');
+      uploadBtn.title = t('compatPickTitle');
+    }
     $('#reopenBtn').textContent = t('openLastDir');
     $('#reloadBtn').textContent = t('reload');
     $('#reloadBtn').title = t('reloadTitle');
@@ -286,6 +299,10 @@
     if (wPath) wPath.innerHTML = t('welcomePathTip');
     const pickBtn2 = $('#pickBtn2');
     if (pickBtn2) pickBtn2.textContent = t('chooseDir');
+    const uploadBtn2 = $('#uploadBtn2');
+    if (uploadBtn2) uploadBtn2.textContent = t('compatPickLong');
+    const wCompat = $('#welcomeCompatTip');
+    if (wCompat) wCompat.innerHTML = t('welcomeCompatTip');
     const hints = document.querySelectorAll('#welcomeHints li');
     if (hints[0]) hints[0].innerHTML = t('hint1');
     if (hints[1]) hints[1].innerHTML = t('hint2');
@@ -324,10 +341,12 @@
   }
 
   async function openDb(relPath, storeHint) {
-    const file = await state.source.getFile(relPath, storeHint);
+    const strict = !!storeHint;
+    const file = await state.source.getFile(relPath, storeHint, strict);
     if (!file) return null;
+    const matchedStore = file._storeName || storeHint;
     let bytes = new Uint8Array(await file.arrayBuffer());
-    const wal = await state.source.getFile(relPath + '-wal', storeHint);
+    const wal = await state.source.getFile(relPath + '-wal', matchedStore, !!matchedStore);
     if (wal && wal.size) bytes = applyWal(bytes, new Uint8Array(await wal.arrayBuffer()));
     if (bytes.length > 19 && bytes[18] === 2) { bytes = bytes.slice(); bytes[18] = 1; bytes[19] = 1; }
     const SQL = await getSQL();
@@ -343,6 +362,15 @@
     return out;
   }
 
+  function selectSearchStores(stores, storeMap, storeHint, strictStore) {
+    if (storeHint && storeMap.has(storeHint)) {
+      return strictStore
+        ? [storeMap.get(storeHint)]
+        : [storeMap.get(storeHint), ...stores.filter(s => s.name !== storeHint)];
+    }
+    return strictStore && storeHint ? [] : stores;
+  }
+
   // ---------------------------------------------------------------- sources
   function fsaSource(rootHandle, stores) {
     const storeMap = new Map(stores.map(s => [s.name, s]));
@@ -350,10 +378,8 @@
       rootHandle,
       name: stores.length > 1 ? `${rootHandle.name} (${stores.map(s => s.name).join(' + ')})` : stores[0].name,
       stores,
-      async getFile(rel, storeHint) {
-        const searchStores = storeHint && storeMap.has(storeHint)
-          ? [storeMap.get(storeHint), ...stores.filter(s => s.name !== storeHint)]
-          : stores;
+      async getFile(rel, storeHint, strictStore) {
+        const searchStores = selectSearchStores(stores, storeMap, storeHint, strictStore);
         for (const st of searchStores) {
           try {
             const parts = rel.split('/');
@@ -361,7 +387,10 @@
             for (let i = 0; i < parts.length - 1; i++) dir = await dir.getDirectoryHandle(parts[i]);
             const fh = await dir.getFileHandle(parts[parts.length - 1]);
             const file = await fh.getFile();
-            if (file) return file;
+            if (file) {
+              try { file._storeName = st.name; } catch (e) {}
+              return file;
+            }
           } catch (e) { /* try next store */ }
         }
         return null;
@@ -425,13 +454,14 @@
     return {
       name: stores.length > 1 ? stores.map(s => s.name).join(' + ') : stores[0].name,
       stores,
-      async getFile(rel, storeHint) {
-        const searchStores = storeHint && storeMap.has(storeHint)
-          ? [storeMap.get(storeHint), ...stores.filter(s => s.name !== storeHint)]
-          : stores;
+      async getFile(rel, storeHint, strictStore) {
+        const searchStores = selectSearchStores(stores, storeMap, storeHint, strictStore);
         for (const st of searchStores) {
           const f = st.map.get(rel);
-          if (f) return f;
+          if (f) {
+            try { f._storeName = st.name; } catch (e) {}
+            return f;
+          }
         }
         return null;
       },
@@ -470,6 +500,78 @@
         return allRows;
       },
     };
+  }
+
+  function httpSource(rootName, stores) {
+    const storeMap = new Map(stores.map(s => [s.name, s]));
+    return {
+      name: stores.length > 1 ? `${rootName} (${stores.map(s => s.name).join(' + ')})` : stores[0].name,
+      stores,
+      async getFile(rel, storeHint, strictStore) {
+        const searchStores = selectSearchStores(stores, storeMap, storeHint, strictStore);
+        for (const st of searchStores) {
+          try {
+            const url = `/api/stores/${encodeURIComponent(st.name)}/file?path=${encodeURIComponent(rel)}`;
+            const resp = await fetch(url, { cache: 'no-store' });
+            if (!resp.ok) continue;
+            const blob = await resp.blob();
+            blob._storeName = st.name;
+            return blob;
+          } catch (e) { /* try next store */ }
+        }
+        return null;
+      },
+      async listConversationFiles() {
+        const map = new Map();
+        for (const st of stores) {
+          try {
+            const resp = await fetch(`/api/stores/${encodeURIComponent(st.name)}/conversations`, { cache: 'no-store' });
+            if (!resp.ok) continue;
+            const data = await resp.json();
+            for (const fname of (data.files || [])) {
+              if (!map.has(fname)) map.set(fname, st.name);
+            }
+          } catch (e) { /* ignore */ }
+        }
+        return map;
+      },
+      async readSummaries(openDbFn) {
+        const allRows = [];
+        for (const st of stores) {
+          try {
+            const db = await openDbFn('conversation_summaries.db', st.name);
+            if (!db) continue;
+            const rows = queryAll(db, `SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris,
+                status, project_id, agent_name, parent_conversation_id, nesting_depth, killed, last_user_input_time, group_id, app_data_dir
+              FROM conversation_summaries`);
+            db.close();
+            for (const r of rows) {
+              r.storeName = st.name;
+              const isCli = r.project_id === 'default-cli-project' || r.app_data_dir === 'antigravity-cli';
+              r.sourceType = isCli ? 'CLI' : 'IDE';
+              allRows.push(r);
+            }
+          } catch (e) {
+            console.warn('Failed to read summaries from ' + st.name, e);
+          }
+        }
+        return allRows;
+      },
+    };
+  }
+
+  async function tryConnectLocalServer() {
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') return false;
+    try {
+      const resp = await fetch('/api/stores', { cache: 'no-store' });
+      if (!resp.ok) return false;
+      const data = await resp.json();
+      if (!data || !Array.isArray(data.stores) || !data.stores.length) return false;
+      await useSource(httpSource(data.rootName || '.gemini', data.stores));
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   // IndexedDB persistence for the directory handle
@@ -1252,9 +1354,12 @@
   $('#langBtn').addEventListener('click', toggleLang);
   $('#pickBtn').addEventListener('click', pickDirectory);
   $('#pickBtn2').addEventListener('click', pickDirectory);
+  $('#uploadBtn').addEventListener('click', () => $('#dirInput').click());
+  $('#uploadBtn2').addEventListener('click', () => $('#dirInput').click());
   $('#reloadBtn').addEventListener('click', () => state.source && useSource(state.source));
   $('#dirInput').addEventListener('change', e => {
     const src = fileListSource(e.target.files);
+    e.target.value = '';
     if (!src) { setStatus(t('noSummariesInFiles'), true); return; }
     useSource(src);
   });
@@ -1269,5 +1374,6 @@
     if (window.showDirectoryPicker && await idbGet('root')) $('#reopenBtn').hidden = false;
     $('#reopenBtn').addEventListener('click', reopenLast);
     getSQL().catch(e => setStatus(t('sqlInitFailed', e.message), true));
+    await tryConnectLocalServer();
   })();
 })();

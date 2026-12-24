@@ -6,8 +6,17 @@ A pure front-end (HTML5) viewer for Antigravity's local conversation history. No
 
 ## Usage
 
+### Option 1: Local Launcher (Recommended for Chrome / Edge 159+)
+
+Chrome / Edge 159+ enabled `FileSystemAccessBlockHomeDotFiles`, which blocks `showDirectoryPicker()` from opening dot-prefixed folders directly under your home directory (such as `C:\Users\<username>\.gemini` and its subfolders) with *"Can't open this folder because it contains system files"*.
+
+1. Double-click `start.bat` on Windows (or run `node server.js`, optionally passing a custom directory like `node server.js "C:\Users\<username>\.gemini\antigravity-cli"`).
+2. Your browser automatically opens `http://127.0.0.1:<port>/` and loads both IDE and AGY CLI sessions (loopback-only, read-only, data never leaves your machine).
+
+### Option 2: Direct `index.html` (`file://`)
+
 1. Open `index.html` directly in Chrome / Edge (`file://` works).
-2. Click "Choose Folder" and select `C:\Users\<username>\.gemini` (loads both IDE and AGY CLI sessions; or choose `antigravity` / `antigravity-cli` directly).
+2. Click "Choose Folder" or "Compat Folder Picker" (use "Compat Folder Picker" if Chrome/Edge blocks `~/.gemini`), and select `C:\Users\<username>\.gemini` (loads both IDE and AGY CLI sessions; or choose `antigravity` / `antigravity-cli` directly).
 3. The sidebar lists conversations cleanly grouped by project workspace directory (whether created via Antigravity IDE or AGY CLI, each project is an isolated directory instead of merging all CLI history into one default group), with `[CLI]` or `[IDE]` tags. Click a conversation to view the full transcript and navigate linked subagents. The "Collapse All / Expand All" button next to the search box folds or unfolds every project at once.
 
 Chrome / Edge remember the folder, so next time just click "Open Last Folder". Other browsers fall back to a folder-upload picker.
